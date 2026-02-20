@@ -1,28 +1,28 @@
-import { 
-    App, 
-    ButtonComponent, 
+import { Diff, DiffMatchPatch } from "diff-match-patch-ts";
+import {
+    App,
+    ButtonComponent,
     DropdownComponent,
-    Modal, 
-    normalizePath, 
+    Modal,
+    normalizePath,
     Notice,
-    Plugin, 
-    PluginSettingTab, 
+    Plugin,
+    PluginSettingTab,
     setIcon,
-    Setting, 
-    TAbstractFile, 
-    TFile, 
-    TFolder, 
+    Setting,
+    TAbstractFile,
+    TFile,
+    TFolder,
     ToggleComponent
 } from "obsidian";
-import { DiffMatchPatch, Diff } from "diff-match-patch-ts";
 // diff-match-patch-ts doesn't export properly module enums, it uses a const
 // enum (instead of a non const enum) which is removed at compile time and not
 // visible by importers:
 //  - Without isolatedModules set it errors out with "Cannot access ambient
-//    const enums when the '--isolatedModules' flag is provided" 
+//    const enums when the '--isolatedModules' flag is provided"
 //  - With isolated isolatedModules set to false in tsconfig.json, when
 //    importing DiffOp the DiffOp object exists but it's null and the defines
-//    cannot be used 
+//    cannot be used
 // Copy them here from diff-op.enum.d.ts
 const enum DiffOp {
     Delete = -1,
@@ -49,7 +49,7 @@ function hookLogFunctions(debugLevelIndex: number, tag: string) {
     logInfo("hookLogFunctions", debugLevelIndex, tag);
 
     const logIgnore = function(message?: any, ...optionalParams: any[]) {};
-    logError = (debugLevelIndex <= debugLevels.indexOf("error")) ? 
+    logError = (debugLevelIndex <= debugLevels.indexOf("error")) ?
         console.error.bind(console, tag + "[ERROR]:") :
         logIgnore;
     logWarn = (debugLevelIndex <= debugLevels.indexOf("warn")) ?
@@ -89,7 +89,7 @@ function htmlEncode(str: string, whitespace: boolean): string {
     // XXX or use document.createTextNode(str).textContent?
     // This can be a performance hotspot, so use an efficient way of replacing
     // multiple strings in a single pass
-    return (whitespace) 
+    return (whitespace)
         ? str.replace(htmlWhitespaceCharsRegexp, c => htmlWhitespaceChars[c])
         : str.replace(htmlCharsRegexp, c => htmlChars[c]);
 }
@@ -123,7 +123,7 @@ interface EditHistorySettings {
     diffDisplayFormat: string;
     showWhitespace: boolean;
     debugLevel: string;
-    // XXX Have color setting for addition fore/back, deletion fore/back 
+    // XXX Have color setting for addition fore/back, deletion fore/back
 }
 
 const DEFAULT_SETTINGS: EditHistorySettings = {
@@ -143,7 +143,7 @@ const DEFAULT_SETTINGS: EditHistorySettings = {
 
 const EDIT_HISTORY_FILE_EXT = ".edtz";
 
-// XXX Use Github actions to release plugin 
+// XXX Use Github actions to release plugin
 //     See https://docs.obsidian.md/Plugins/Releasing/Release+your+plugin+with+GitHub+Actions
 //     See https://github.com/marcusolsson/obsidian-projects/blob/main/.github/workflows/release.yml
 
@@ -174,7 +174,7 @@ export default class EditHistory extends Plugin {
     // new modification is done This means that the edit file may not contain
     // the latest version Note that because of the current filename being
     // derived from the epoch in seconds, changes done less than one second
-    // apart are ignored and lumped with the next change 
+    // apart are ignored and lumped with the next change
     minMsBetweenEdits: number;
     // Maximum number of age in milliseconds or Infinity
     maxEditAgeMs: number;
@@ -241,7 +241,7 @@ export default class EditHistory extends Plugin {
 
         return ((activeFile != null) && (this.keepEditHistoryForFile(activeFile)));
     }
-    
+
     getEditHistoryFilepath(filepath: string): string {
         return normalizePath(this.editHistoryRootFolder + "/" + filepath + EDIT_HISTORY_FILE_EXT);
     }
@@ -252,7 +252,7 @@ export default class EditHistory extends Plugin {
         // See https://github.com/Stuk/jszip/issues/247
         return zip.file(filepath)._data.compressedSize;
     }
-    
+
     getEditEpoch(editFilename: string): number {
         return parseInt(editFilename, 36) * 1000;
     }
@@ -276,10 +276,10 @@ export default class EditHistory extends Plugin {
     getEditIsDiff(editFilename: string): boolean {
         return !editFilename.endsWith("$");
     }
-    
+
     buildEditFilename(mtime: number, isDiff: boolean): string {
         const utcepoch = Math.floor(mtime / 1000);
-        const editFilename = utcepoch.toString(36) + (isDiff ? "" : "$"); 
+        const editFilename = utcepoch.toString(36) + (isDiff ? "" : "$");
         return editFilename;
     }
 
@@ -287,7 +287,7 @@ export default class EditHistory extends Plugin {
      * Sort in place
      */
     sortEdits(filenames: string[], descending: boolean = true) {
-        const i = descending ? 1 : -1; 
+        const i = descending ? 1 : -1;
         // Note this cannot do straight alphabetical sort on the base-36 encoded
         // epochs since theoretically strings could be different lengths, convert
         // to epoch before sorting
@@ -307,7 +307,7 @@ export default class EditHistory extends Plugin {
                 list[i] = list[i].trim().toLowerCase();
             }
         }
-        
+
         return list;
     }
 
@@ -316,7 +316,7 @@ export default class EditHistory extends Plugin {
         // if enabled
         hookLogFunctions(debugLevels.indexOf(settings.debugLevel), "EditHistoryPlugin");
 
-        this.minMsBetweenEdits = parseInt(settings.minSecondsBetweenEdits) * 1000 || Infinity; 
+        this.minMsBetweenEdits = parseInt(settings.minSecondsBetweenEdits) * 1000 || Infinity;
         this.maxEdits = parseInt(settings.maxEdits) || Infinity;
         this.maxEditAgeMs = parseInt(settings.maxEditAge) * 1000 || Infinity;
         // XXX This needs to remove all edit history files when
@@ -373,7 +373,7 @@ export default class EditHistory extends Plugin {
                 logError("Edit history file is not a file", zipFilepath);
                 return;
             }
-            
+
             // XXX Cleanup all naming:
             //
             //     - revision/edit: each individual file stored inside the zip
@@ -401,31 +401,31 @@ export default class EditHistory extends Plugin {
             // Ignore changes less than a given time ago unless forcing (ie event
             // was triggered explicitly in order to force saving pending edits)
             // XXX Abstract this and remove the force flag?
-            
+
             // Note this uses the zipFile time and not the entry time (which
             // requires reading the zipFile and has a DOS date 2-second
             // inaccuracy and is local time) or the name to timestamp
             // translation (which is accurate and UTC but requires hitting the
             // zipFile)
-            
+
             // XXX The zipFile date could be cached for later invocations to
             //     early exit above without even decoding the zipfile path? (but
             //     requires a per zipFile cache)
-            
+
             // XXX Still there can be some minor inaccuracy because the zipFile
             //     date is not reset, see
             //     https://github.com/antoniotejada/obsidian-edit-history/issues/15
 
-            // XXX This has the issue that edits that are far apart in time 
+            // XXX This has the issue that edits that are far apart in time
             //      could appear merged together:
             //      1) An edit A was done at time T but it was too close to
             //         the previous edit so it's ignored
             //      2) Edit B is done hours later, now edit A and B are
             //         stored as a single edit
-            //     This should either 
+            //     This should either
             //     a) merge the current edit with the previous one as long
             //        as not enough time has passed (inefficient since it will
-            //        be doing idle work on every modification) 
+            //        be doing idle work on every modification)
             //     b) fire a timer on every modification, and only save from
             //        that timer. Probably delay that timer if already running
             //        so edits are only saved after "n seconds of idle time"
@@ -433,14 +433,14 @@ export default class EditHistory extends Plugin {
             //        This needs to watch out for any race conditions with a
             //        simultaneous change, hopefully none since the file api
             //        should be safe? (and typescript should be single
-            //        threaded) but still the file could have been deleted in 
+            //        threaded) but still the file could have been deleted in
             //        the interim? Note this approach will still merge
             //        unrelated edits when the app is closed before the timer
             //        expires. The timer needs to be per file/editor?
             //     See https://github.com/antoniotejada/obsidian-edit-history/issues/9
-            if (!force && 
+            if (!force &&
                 (zipFile != null) && ((file.stat.mtime - zipFile.stat.mtime) < this.minMsBetweenEdits)) {
-                logDbg("Need to pass", 
+                logDbg("Need to pass",
                     (this.minMsBetweenEdits - (file.stat.mtime - zipFile.stat.mtime)) / 1000, "s between edits, ignoring");
                 return;
             }
@@ -451,7 +451,7 @@ export default class EditHistory extends Plugin {
             //    diff to the pre-modified file
             // 2. compute the diff between the pre-modified file and the
             //    modified file
-            // 3. store that diff 
+            // 3. store that diff
             //
             // Unfortunately there's no way to get the pre-modified version here
             // since when the callback is called, the file has already been
@@ -466,7 +466,7 @@ export default class EditHistory extends Plugin {
             //   deleted
             // - The history file is still valid even if the original file is
             //   modified from outside Obsidian
-            
+
             // XXX Another option that would likely make the Edit History File
             //     smaller is to do the diffs backwards and store the first
             //     version fully and build diffs on top of that first version.
@@ -490,10 +490,10 @@ export default class EditHistory extends Plugin {
                 // edit in the zip from full to diff wrt the incoming
                 // file
                 await zip.loadAsync(zipData);
-                
+
                 // Read the latest edit which, if it exists, it should
                 // be stored in full (vs diffed)
-                
+
                 // jszip seems to return newest files first, so arguably it
                 // would be enough with getting the first file in the list,
                 // but go through all of them and sort for robustness
@@ -515,18 +515,18 @@ export default class EditHistory extends Plugin {
                     // Note there's a new edit incoming, so check max number of
                     // edits for equality too
                     if (filepaths.length >= this.maxEdits) {
-                        logInfo("Will purge entry", filepath, "over max count", 
+                        logInfo("Will purge entry", filepath, "over max count",
                             filepaths.length, ">", this.maxEdits)
                         purge = true;
                     }
                     let filepathAgeMs = todayUTC - this.getEditEpoch(filepath);
                     if (filepathAgeMs > this.maxEditAgeMs) {
-                        logInfo("Will purge entry", filepath, "over max age", 
+                        logInfo("Will purge entry", filepath, "over max age",
                             filepathAgeMs * 1000, ">", this.maxEditAgeMs * 1000);
                         purge = true;
                     }
                     if (zipFileSize > this.maxEditHistoryFileSize) {
-                        logInfo("Will purge entry", filepath, "over max size", 
+                        logInfo("Will purge entry", filepath, "over max size",
                             zipFileSize, ">", this.maxEditHistoryFileSize);
                         // XXX Instead of just purging this could do something
                         //     smarter like merging entries which could also
@@ -544,7 +544,7 @@ export default class EditHistory extends Plugin {
                     zip.remove(filepath);
                 }
                 numEdits = filepaths.length;
-                
+
                 if (filepaths.length > 0) {
                     // Diff the latest stored edit against the incoming file
                     // data, if the zip file is empty just store the incoming
@@ -560,7 +560,7 @@ export default class EditHistory extends Plugin {
                     //     diffs on binary files/extensions and always store
                     //     fully? Show some binary diff in the modal? image
                     //     diff?
-                    
+
                     let mostRecentFilename = filepaths[0];
                     let mostRecentFile = zip.file(mostRecentFilename);
 
@@ -576,7 +576,7 @@ export default class EditHistory extends Plugin {
                         logInfo("Delaying entry due to colliding epochs");
                         return;
                     }
-                    
+
                     logInfo("unpacking " + mostRecentFilename);
                     let prevFileData = await mostRecentFile.async("string");
                     // @ts-ignore: complains about missing opt_c, but
@@ -592,7 +592,7 @@ export default class EditHistory extends Plugin {
                         //     may not be that big, although at the very least
                         //     it shouldn't save versions where most of it are
                         //     control chars?)
-                        
+
                         // Don't bother replacing with the diffed version if
                         // the diff is larger than the original
                         if (patch.length < prevFileData.length) {
@@ -602,16 +602,16 @@ export default class EditHistory extends Plugin {
                             zip.remove(mostRecentFilename);
                             // Store as a diff
                             mostRecentFilename = this.buildEditFilename(
-                                this.getEditEpoch(mostRecentFilename), 
+                                this.getEditEpoch(mostRecentFilename),
                                 true
                             );
-                            logInfo("Storing ", mostRecentFilename, " with date ", 
+                            logInfo("Storing ", mostRecentFilename, " with date ",
                                 mostRecentFile.date, " timestamp ", mostRecentFile.extendedTimestamp);
                             // XXX Investigate why there's no need to undo
-                            //     the UTC offset here: 
+                            //     the UTC offset here:
                             //     - Javascript UTC dates are stored as is
                             //       in the zip object metadata
-                            //     - To prevent bad dates 
+                            //     - To prevent bad dates
                             //
                             await zip.file(mostRecentFilename, patch,
                                 { date: mostRecentFile.date, compression:"DEFLATE" });
@@ -620,7 +620,7 @@ export default class EditHistory extends Plugin {
                         logInfo("No changes detected, ignoring");
                         return;
                     }
-                }  
+                }
             }
 
             // Store the newest version in full
@@ -638,7 +638,7 @@ export default class EditHistory extends Plugin {
             // But it has limited use since those tools won't show the right
             // date across timezones or DST changes, eg a file in a zip
             // saved before DST with time 10.30 will be displayed with time
-            // 9.30 after DST. 
+            // 9.30 after DST.
 
             // see https://github.com/Stuk/jszip/issues/369
             // see https://github.com/Stuk/jszip/blob/master/lib/reader/DataReader.js#L113
@@ -647,17 +647,17 @@ export default class EditHistory extends Plugin {
             let dateWithOffset = new Date(file.stat.mtime - new Date().getTimezoneOffset() * 60000);
             logInfo("Storing", newFilename, " with date", dateWithOffset);
             zip.file(newFilename, fileData, { date: dateWithOffset, compression:"DEFLATE" });
-            
+
             // Generate zip archive and save
             let newZipData = await zip.generateAsync({type: "arraybuffer", compression: "DEFLATE"});
             if (zipFile == null) {
                 // No existing zip file, create
-                
+
                 // The directory may not exist if history files are not saved
                 // alongside notes, and createBinary won't create the directory,
                 // so create it here. Do it unconditionally for simplicity and
                 // ignore errors, let createBinary fail if there was a problem
-                
+
                 // XXX Obsidian has issues with directories starting with "." :
                 //     - createBinary succeeds in creating the binary in a
                 //       directory starting with "." but returns null instead of a TFile
@@ -678,7 +678,7 @@ export default class EditHistory extends Plugin {
             // XXX This needs to update when switching panes, etc, or set a timer
             this.statusBarItemEl.setText((numEdits + 1) + " edits");
         }));
-        
+
         this.registerEvent(this.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
             logInfo("vault rename path", file.path);
             // This reports any files or folders modified via the api, ignore
@@ -688,17 +688,17 @@ export default class EditHistory extends Plugin {
             if ((file instanceof TFolder) && (file.path == this.editHistoryRootFolder)) {
                 // The history file root folder is being renamed, update in the
                 // settings
-                
+
                 // XXX This may not work depending on the renaming of the
                 //     history root folder and history files vs. original notes?
                 //     But note the history edit file folder is set to "" for
                 //     the time being, so this code won't run and this is not an
                 //     issue yet
-                logInfo("Renaming history folder, updating settings from", 
+                logInfo("Renaming history folder, updating settings from",
                     this.settings.editHistoryRootFolder, "to", file.path);
                 this.settings.editHistoryRootFolder = file.path;
                 this.saveSettings();
-            } 
+            }
 
             if (!(this.keepEditHistoryForFile(file))) {
                 logDbg("Ignoring non whitelisted file", file.path);
@@ -719,7 +719,7 @@ export default class EditHistory extends Plugin {
             const filedirs = file.path.split("/");
             const filename = filedirs.pop();
             const parentFolder = (filedirs.length > 0) ? filedirs.pop() : "";
-            if ((this.settings.editHistoryRootFolder == "") && 
+            if ((this.settings.editHistoryRootFolder == "") &&
                 ((oldParentFolder == parentFolder) && (oldFilename == filename))) {
                 logDbg("Not moving edit history, expected to be moved later alongside parent folder");
                 return;
@@ -758,7 +758,7 @@ export default class EditHistory extends Plugin {
                 zipFilepath = zipFilepath.replace(".edtz", `.${timestamp}.edtz`);
                 this.app.vault.rename(zipFile, zipFilepath);
                 return;
-            }            
+            }
             if (zipFile != null) {
                 logInfo("Deleting edit history file", zipFilepath);
                 this.app.fileManager.trashFile(zipFile);
@@ -785,10 +785,10 @@ export default class EditHistory extends Plugin {
             if (plugin.keepEditHistoryForActiveFile()) {
                 new EditHistoryModal(plugin).open();
             }
-        }; 
-        
+        };
+
         this.statusBarItemEl.toggle(this.settings.showOnStatusBar);
-        
+
         this.addCommand({
             id: "open-edit-history",
             name: "Open edit history for this file",
@@ -798,7 +798,7 @@ export default class EditHistory extends Plugin {
                         new EditHistoryModal(this).open();
                     }
                     return true;
-                } 
+                }
                 return false;
             }
         });
@@ -813,7 +813,7 @@ export default class EditHistory extends Plugin {
                         this.app.vault.trigger("modify", this.app.workspace.getActiveFile(), true);
                     }
                     return true;
-                } 
+                }
                 return false;
             }
         });
@@ -827,13 +827,13 @@ export default class EditHistory extends Plugin {
     }
 }
 
-class EditHistoryModal extends Modal { 
+class EditHistoryModal extends Modal {
     plugin: EditHistory;
     currentVersionData: string;
     curDiffIndex: number;
     diffElements: NodeListOf<HTMLElement>;
-    
-    constructor(plugin: EditHistory) { 
+
+    constructor(plugin: EditHistory) {
         super(plugin.app);
         this.plugin = plugin;
     }
@@ -850,19 +850,19 @@ class EditHistoryModal extends Modal {
 
         const selectedEdit = select.getValue();
         const year = this.plugin.getEditDate(selectedEdit).getFullYear();
-        
+
         let calendarHtml = '<table class="calendar">';
         let fileTimeToEditCount = new Map<number, number>();
         let fileSize = 0;
         let numFiles = 0;
 
         // Collect the times of all edits in the given year, note it's possible
-        // filepaths is empty when the file hasn't been saved yet. 
+        // filepaths is empty when the file hasn't been saved yet.
         // XXX Ideally this should also add the current time if note contents
         //     different from last stored, but this needs the cell clicking code
         //     to be able to respond to that date. Eventually this function
         //     should just take a list of days and shades, or the shade and
-        //     clicking done in the caller after calendar building? 
+        //     clicking done in the caller after calendar building?
         for (let fp of filepaths) {
             // XXX filepaths are sorted by decreasing date, could binary search
             //     to the selected year, probably overkill?
@@ -900,15 +900,15 @@ class EditHistoryModal extends Modal {
         // need to show at least 365 days plus padding for previous year
         // plus leap
         const numCols = Math.round((365 + firstDayOfYear.getDay() + leapDelta) / numRows);
-        
+
         let month = 0;
         let monthColStart = 0;
         calendarHtml += `<thead><tr><th>${year}</th>`;
-        
+
         // Generate the HTML for the month column headers, each month is a
         // variable number of columns depending on the day of the week the first
         // day of the month falls in and the length of the month in days
-        
+
         // set d at the bottom row, will indicate when the current column spills
         // to the next month and a new column header is needed
         let d = new Date(startDate);
@@ -953,7 +953,7 @@ class EditHistoryModal extends Modal {
                     }
                     styleClass += "clickable level-" + shadeLevel;
                     tooltip += ` (${count} edits)`;
-                } 
+                }
                 calendarHtml += `<td id="calendar-${t}" class="${styleClass}" title="${tooltip}"></td>`;
                 d.setDate(d.getDate()+7);
             }
@@ -1004,7 +1004,7 @@ class EditHistoryModal extends Modal {
     }
 
     async renderDiffsTimeline(zip: JSZip, dmpobj: DiffMatchPatch, filepaths: string[], selectedEdit: string, latestData: string, showWhitespace: boolean): Promise<string> {
-        
+
         let annots : string[] = [];
         let lineToRefLine : number[] = [];
         let lines : string[] = [];
@@ -1013,7 +1013,7 @@ class EditHistoryModal extends Modal {
         let data = latestData;
         let newerData = latestData;
         let prevFileDateStr = "";
-        
+
         let notice = null;
 
         let nextReportPct = 0;
@@ -1075,7 +1075,7 @@ class EditHistoryModal extends Modal {
                 // contain that line
                 lineToRefLine = Array.from({ length: numLines + 1 }, (_, i) => i);
                 annotate = true;
-                prevFileDateStr = this.plugin.getEditLocalDateStr(filepath);  
+                prevFileDateStr = this.plugin.getEditLocalDateStr(filepath);
                 remainingAnnots = annots.length;
             } else if (annotate) {
                 // Get the diff to go from the newer version to the older
@@ -1113,7 +1113,7 @@ class EditHistoryModal extends Modal {
                             case DiffOp.Insert:
                                 // The new file doesn't have this line, it means
                                 // the new file deleted it, nothing to annotate,
-                                // but tag this line as not present 
+                                // but tag this line as not present
                                 lineToRefLine.splice(line, 0, -1);
                                 line++;
                             break;
@@ -1149,7 +1149,7 @@ class EditHistoryModal extends Modal {
                 // so it gets highlighted and can be navigated and counted as
                 // diff for stats display (but can only tag insertions,
                 // deletions are missing by definition of the timeline view)
-                
+
                 // XXX This causes the scroll to move when navigating by
                 //     clicking the time because the first diff-line is focused
                 //     when the select changes, which may undesirable since the
@@ -1183,7 +1183,7 @@ class EditHistoryModal extends Modal {
                 case  DiffOp.Delete:
                     diffHtml += `<del class="diff-line mod-left">${hdata}</del>`;
                 break;
-                case DiffOp.Insert: 
+                case DiffOp.Insert:
                     diffHtml += `<ins class="diff-line mod-right">${hdata}</ins>`;
                 break;
                 case DiffOp.Equal:
@@ -1198,7 +1198,7 @@ class EditHistoryModal extends Modal {
         // Group the diffs by carriage-terminated blocks of lines,
         // display them in a table side by side or top by bottom
 
-        // For every diff, 
+        // For every diff,
         // - if it's an equal diff
         //   - Append the first line to the current right and left
         //     blocks, flush the blocks
@@ -1208,7 +1208,7 @@ class EditHistoryModal extends Modal {
         // - if it's a delete diff, accumulate into the left block
         // - if it's an insertion diff, accumulate into right block and
         //   flush if it ends in carriage return
-        
+
         let left = "";
         let right = "";
         let diffHtml = '<table width="100%"><tbody>';
@@ -1238,7 +1238,7 @@ class EditHistoryModal extends Modal {
                     // or equal block (empirically looks like deletions
                     // always appear before insertions, so this seems to
                     // work fine).
-                    
+
                     // XXX This could also assign deletions to the wrong
                     //     block, but it's not deterministic what the
                     //     proper block is anyway.
@@ -1294,14 +1294,14 @@ class EditHistoryModal extends Modal {
                         hdata = hdata.slice(i+1);
                     }
                     // Append to left and right the equal data from the
-                    // last carriage return, exclusive 
+                    // last carriage return, exclusive
                     right += hdata;
                     left += hdata;
                 break;
             }
         }
         diffHtml += "</tbody></table>";
-        
+
         return diffHtml;
     }
 
@@ -1316,10 +1316,10 @@ class EditHistoryModal extends Modal {
         // XXX This icon is not visible on mobile on some older versions,
         //     find out which version and increase the required version?
         setIcon(calendarIcon, "calendar-plus-2");
-        
+
         this.modalEl.addClass("edit-history-modal");
 
-        const {contentEl} = this;        
+        const {contentEl} = this;
         contentEl.addClass("edit-history-modal-content");
 
         if ((file == null) || (!this.plugin.keepEditHistoryForFile(file))) {
@@ -1333,7 +1333,7 @@ class EditHistoryModal extends Modal {
         // all edits are stored in the file depending on the value of
         // this.minMsBetweenEdits
         const latestData = await this.app.vault.read(file);
-    
+
         // Create or open the zip with the edit history of this file
 
         // XXX Review perf notes at https://stuk.github.io/jszip/documentation/limitations.html
@@ -1346,7 +1346,7 @@ class EditHistoryModal extends Modal {
             contentEl.createEl("p", { text: "No edit history file"});
             return;
         }
-        
+
         const zipData = await this.app.vault.readBinary(zipFile);
         if (zipData == null) {
             logWarn("Unable to read history file");
@@ -1370,7 +1370,7 @@ class EditHistoryModal extends Modal {
         this.plugin.sortEdits(filepaths);
 
         const dmpobj = new DiffMatchPatch();
-        
+
         // XXX Allow searching in the diff text rendering
 
         const calendarDiv = contentEl.createDiv();
@@ -1396,7 +1396,7 @@ class EditHistoryModal extends Modal {
             .onChange(async () => {
                 select.selectEl.trigger("change");
             });
-        
+
         const diffInfo: HTMLElement = control.createEl("span");
 
         // XXX With the new buttons, this is too tall and too wide on mobile,
@@ -1440,12 +1440,12 @@ class EditHistoryModal extends Modal {
             });
 
         control.createEl("span").setText("Whitespace");
-        const whitespaceCheckbox = new ToggleComponent(control) 
+        const whitespaceCheckbox = new ToggleComponent(control)
             .setValue(this.plugin.settings.showWhitespace)
             .onChange(async () => {
                 select.selectEl.trigger("change");
             });
-        
+
         // Set tabindex to 0 so it can receive key events
         contentEl.setAttr("tabindex", 0);
         contentEl.addEventListener("keydown", (event: KeyboardEvent) => {
@@ -1479,7 +1479,7 @@ class EditHistoryModal extends Modal {
                 copyButton.buttonEl.trigger("click");
             }
         });
-        
+
         const diffDiv = contentEl.createDiv("diff-div");
         let selectedDayCell : HTMLElement|null = null;
         select.onChange( async () => {
@@ -1528,7 +1528,7 @@ class EditHistoryModal extends Modal {
                 // immediately older one so the positive forward diff from older
                 // to selected can be displayed
                 let diff = await zip.file(filepath).async("string");
-                
+
                 if (this.plugin.getEditIsDiff(filepath)) {
                     // Rebuild the data from the diff applied to the current
                     // data
@@ -1550,7 +1550,7 @@ class EditHistoryModal extends Modal {
                 currentDiff = diff;
                 currentData = data;
             }
-            
+
             // If selectedEdit is the oldest edit, it won't find a previous one
             // to diff against, assume the previous is the empty file and diff
             // against that (this will be incorrect if the plugin wasn't enabled
@@ -1565,7 +1565,7 @@ class EditHistoryModal extends Modal {
             // XXX This redoes the diff which shouldn't be necessary since
             //     we have all the patches, but it's not clear how to
             //     convert from patch to diff, looks like patch.diff is the
-            //     set of diffs for a given patch? (but will still need to 
+            //     set of diffs for a given patch? (but will still need to
             //     re-diff when the whole file is saved instead of the diff)
             // XXX Add fold/unfold before/after context lines to the UI like
             //     file recovery does
@@ -1577,7 +1577,7 @@ class EditHistoryModal extends Modal {
             // For side by side, getting line diffs via diff_lineMode could be
             // used instead which would avoid having to find line breaks below,
             // but using diff_main allows highlighting char-level diffs inside
-            // each line 
+            // each line
             const diffs = dmpobj.diff_main(data, currentData);
             dmpobj.diff_cleanupSemantic(diffs);
             const diffDisplayFormat = diffDisplaySelect.getValue() as DiffDisplayFormat;
@@ -1619,7 +1619,7 @@ class EditHistoryModal extends Modal {
             //     htmlEncode has converted them to <br>\n. Convert spaces/tabs
             //     to nbsp in htmlEncode? Don't convert to <br> in htmlEncode?
             diffHtml = diffHtml.replace(/\n/g, "");
-            
+
             // XXX Make colors configurable, in modal setting or per theme
             //     light/dark
             //     See https://github.com/friebetill/obsidian-file-diff/issues/1#issuecomment-1425157959
@@ -1684,14 +1684,14 @@ class EditHistoryModal extends Modal {
             //         contents date that displays the diff from the current
             //         contents to the first file in the history (probably no
             //         changes if a revision was recently saved)
-            //      - the last entry is a diff from that entry's date to the 
+            //      - the last entry is a diff from that entry's date to the
             //        empty file
             //     Missing setting the first dummy entry
             select.addOption(filepath, this.plugin.getEditLocalDateStr(filepath));
         }
         // Force initialization done inside onChange
         select.selectEl.trigger("change");
-        
+
         // Update the status bar
         // XXX This shouldn't be here, but this is the best until it's done when
         //     switching panes, etc (or use a timer?)
@@ -1787,7 +1787,7 @@ class EditHistorySettingTab extends PluginSettingTab { plugin:
                     this.plugin.settings.extensionWhitelist = value;
                     await this.plugin.saveSettings();
                 }));
-                
+
         new Setting(containerEl)
                 .setName("Filepath substring blacklist")
                 .setDesc("Comma separated list of substrings of note filepaths to not store edits for (case insensitive). Empty to store edits for all files.\nUse forward slashes as folder separator\nNote if a substring is added, old edit history files will need to be removed manually.")
@@ -1799,7 +1799,7 @@ class EditHistorySettingTab extends PluginSettingTab { plugin:
                         this.plugin.settings.substringBlacklist = value;
                         await this.plugin.saveSettings();
                     }));
-        
+
         new Setting(containerEl)
             .setName("Keep deleted file history")
             .setDesc("Deleted files will keep their edit history even after deletion. Disable to delete the edit history file when the original file is deleted to reduce storage.")
@@ -1864,7 +1864,7 @@ class EditHistorySettingTab extends PluginSettingTab { plugin:
                 }));
 
 
-        /* XXX Issues with allowing a user-configured history folder: 
+        /* XXX Issues with allowing a user-configured history folder:
             - any history folder will mimic the the structure of the note
               directory (alternatively history files could be on a flat
               directory with the name coming from a hash of the full path, but
@@ -1916,17 +1916,17 @@ class EditHistorySettingTab extends PluginSettingTab { plugin:
 
 
             XXX Can the folder just be renamed via the file explorer
-            interface? 
+            interface?
 
-            XXX Check no dir component starts with "." 
+            XXX Check no dir component starts with "."
 
-            XXX Delete edits? copy them to new folder? trash them? 
+            XXX Delete edits? copy them to new folder? trash them?
 
-            XXX Ask the user to delete folder? 
+            XXX Ask the user to delete folder?
 
-            XXX Ask for confirmation? 
+            XXX Ask for confirmation?
 
-            XXX Use private apis to store in some hidden folder? 
+            XXX Use private apis to store in some hidden folder?
 
             XXX This could use the adapter apis instead of the vault apis //
             be able to access the .obsidian dir? (or any other?)

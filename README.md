@@ -46,7 +46,7 @@ This is similar to the [File Recovery](https://help.obsidian.md/Plugins/File+rec
 
 ## The edit history file
 
-The plugin creates one edit history (.edtz) file per note, in the same folder as the note. 
+The plugin creates one edit history (.edtz) file per note, in the same folder as the note.
 
 ### Format
 

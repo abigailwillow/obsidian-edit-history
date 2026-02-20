@@ -1,8 +1,8 @@
-import esbuild, { build } from "esbuild";
-import process from "process";
 import builtins from "builtin-modules";
+import esbuild from "esbuild";
 import fs from "fs";
 import path from "path";
+import process from "process";
 
 function copyArtifactsToDirectory(artifacts, dirpath) {
     console.log("Copying artifacts to dirpath", dirpath);
@@ -14,7 +14,7 @@ function copyArtifactsToDirectory(artifacts, dirpath) {
     for (let artifact of artifacts) {
         const outFilepath = path.join(dirpath, artifact);
         //console.debug("copying", artifact, "to", outFilepath);
-        fs.copyFileSync(artifact, outFilepath);	
+        fs.copyFileSync(artifact, outFilepath);
     }
 }
 
@@ -87,7 +87,7 @@ if (prod) {
     let buildResult = await context.rebuild();
     if ((buildResult.errors.length == 0) && (buildResult.warnings.length == 0)) {
         copyArtifactsToVaults(artifacts);
-        
+
         let manifestData = fs.readFileSync("manifest.json", "utf8");
         let manifest = JSON.parse(manifestData);
         copyArtifactsToDirectory(artifacts, path.join("releases", manifest.version));
